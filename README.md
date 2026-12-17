@@ -3,7 +3,7 @@
 **Occupation coding for Census 2027, in 22 Indian languages and English.**
 Built for the BharatGen Embeddathon 2026 using Param 2 Embedding as the only AI model.
 
-Team: TODO add team name and members
+Team: Tejeshwa Anand
 
 ---
 
