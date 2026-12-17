@@ -1,0 +1,142 @@
+code,title
+6111,Field Crop and Vegetable Growers
+6121,Livestock and Dairy Producers
+6122,Poultry Producers
+6222,Inland and Coastal Waters Fishery Workers
+9211,Crop Farm Labourers
+9212,Livestock Farm Labourers
+9313,Building Construction Labourers
+9312,Civil Engineering Labourers
+7112,Bricklayers and Related Workers
+7115,Carpenters and Joiners
+7126,Plumbers and Pipe Fitters
+7411,Building and Related Electricians
+7131,Painters and Related Workers
+7212,Welders and Flame Cutters
+7221,"Blacksmiths, Hammersmiths and Forging Press Workers"
+7231,Motor Vehicle Mechanics and Repairers
+7313,Jewellery and Precious Metal Workers
+7314,Potters and Related Workers
+7318,"Handicraft Workers in Textile, Leather and Related Materials"
+7531,"Tailors, Dressmakers, Furriers and Hatters"
+7533,"Sewing, Embroidery and Related Workers"
+7536,Shoemakers and Related Workers
+7512,"Bakers, Pastry Cooks and Confectionery Makers"
+7511,"Butchers, Fishmongers and Related Food Preparers"
+7516,Tobacco Preparers and Tobacco Products Makers
+8152,Weaving and Knitting Machine Operators
+8153,Sewing Machine Operators
+8322,"Car, Taxi and Van Drivers"
+8321,Motorcycle and Three Wheeler Drivers
+8331,Bus and Tram Drivers
+8332,Heavy Truck and Lorry Drivers
+9331,Hand and Pedal Vehicle Drivers
+9333,Freight Handlers
+9621,"Messengers, Package Deliverers and Luggage Porters"
+5211,Stall and Market Salespersons
+5212,Street Food Salespersons
+9520,Street Vendors (excluding Food)
+5221,Shopkeepers
+5223,Shop Sales Assistants
+5120,Cooks
+5131,Waiters
+9412,Kitchen Helpers
+5141,Hairdressers
+5142,Beauticians and Related Workers
+9111,Domestic Cleaners and Helpers
+9112,"Cleaners and Helpers in Offices, Hotels and Other Establishments"
+9613,Sweepers and Related Labourers
+9611,Garbage and Recycling Collectors
+9121,Hand Launderers and Pressers
+5414,Security Guards
+5412,Police Officers
+5311,Child Care Workers
+5322,Home Based Personal Care Workers
+3253,Community Health Workers
+2221,Nursing Professionals
+2211,Generalist Medical Practitioners
+2341,Primary School Teachers
+2330,Secondary Education Teachers
+2310,University and Higher Education Teachers
+4110,General Office Clerks
+4132,Data Entry Clerks
+4211,Bank Tellers and Related Clerks
+2411,Accountants
+2512,Software Developers
+2142,Civil Engineers
+2611,Lawyers
+4222,Contact Centre Information Clerks
+3322,Commercial Sales Representatives
+2636,Religious Professionals
+7127,Air Conditioning and Refrigeration Mechanics
+7422,Information and Communications Technology Installers and Servicers
+9329,Manufacturing Labourers Not Elsewhere Classified
+2262,Pharmacists
+4412,Mail Carriers and Sorting Clerks
+5112,Transport Conductors
+8111,Miners and Quarriers
+2642,Journalists
+3431,Photographers
+3212,Medical and Pathology Laboratory Technicians
+2250,Veterinarians
+4321,Stock Clerks
+4226,Receptionists (general)
+5230,Cashiers and Ticket Clerks
+5245,Service Station Attendants
+6113,Gardeners; Horticultural and Nursery Growers
+6123,Apiarists and Sericulturists
+9215,Forestry Labourers
+9311,Mining and Quarrying Labourers
+9321,Hand Packers
+9122,Vehicle Cleaners
+9510,Street and Related Service Workers
+7113,"Stonemasons, Stone Cutters, Splitters and Carvers"
+7114,"Concrete Placers, Concrete Finishers and Related Workers"
+7122,Floor Layers and Tile Setters
+7123,Plasterers
+7223,Metal Working Machine Tool Setters and Operators
+7233,Agricultural and Industrial Machinery Mechanics and Repairers
+7234,Bicycle and Related Repairers
+7311,Precision Instrument Makers and Repairers
+7315,"Glass Makers, Cutters, Grinders and Finishers"
+7317,"Handicraft Workers in Wood, Basketry and Related Materials"
+7322,Printers
+7412,Electrical Mechanics and Fitters
+7413,Electrical Line Installers and Repairers
+7421,Electronics Mechanics and Servicers
+7514,"Fruit, Vegetable and Related Preservers"
+7534,Upholsterers and Related Workers
+7544,Fumigators and Other Pest and Weed Controllers
+8151,"Fibre Preparing, Spinning and Winding Machine Operators"
+8154,"Bleaching, Dyeing and Fabric Cleaning Machine Operators"
+8160,Food and Related Products Machine Operators
+8311,Locomotive Engine Drivers
+8341,Mobile Farm and Forestry Plant Operators
+8342,Earthmoving and Related Plant Operators
+8343,"Crane, Hoist and Related Plant Operators"
+8350,Ships' Deck Crews and Related Workers
+2342,Early Childhood Educators
+2359,Teaching Professionals Not Elsewhere Classified
+2652,"Musicians, Singers and Composers"
+3211,Medical Imaging and Therapeutic Equipment Technicians
+3221,Nursing Associate Professionals
+2230,Traditional and Complementary Medicine Professionals
+3256,Medical Assistants
+3321,Insurance Representatives
+3334,Real Estate Agents and Property Managers
+3423,Fitness and Recreation Instructors and Programme Leaders
+5113,Travel Guides
+5243,Door to Door Salespersons
+5321,Health Care Assistants
+9332,Drivers of Animal Drawn Vehicles and Machinery
+5411,Fire Fighters
+2261,Dentists
+2161,Building Architects
+2144,Mechanical Engineers
+2151,Electrical Engineers
+1345,Education Managers
+9624,Water and Firewood Collectors
+NW01,Not an occupation: household duties
+NW02,Not an occupation: student
+NW03,Not an occupation: retired or pensioner
+NW04,"Not an occupation: not working, seeking work"

@@ -1,0 +1,285 @@
+{
+  "ranAt": "2026-12-17T10:32:46.505Z",
+  "model": "param2-embedding",
+  "mode": "api",
+  "indexEntries": 5450,
+  "families": 442,
+  "overall": {
+    "answers": 174,
+    "top1": 88.5,
+    "top3": 94.8
+  },
+  "byLanguage": {
+    "hi": {
+      "answers": 25,
+      "top1": 92,
+      "top3": 96
+    },
+    "mr": {
+      "answers": 15,
+      "top1": 86.7,
+      "top3": 93.3
+    },
+    "ta": {
+      "answers": 15,
+      "top1": 80,
+      "top3": 93.3
+    },
+    "bn": {
+      "answers": 16,
+      "top1": 93.8,
+      "top3": 100
+    },
+    "gu": {
+      "answers": 13,
+      "top1": 84.6,
+      "top3": 92.3
+    },
+    "te": {
+      "answers": 13,
+      "top1": 92.3,
+      "top3": 100
+    },
+    "kn": {
+      "answers": 10,
+      "top1": 90,
+      "top3": 90
+    },
+    "pa": {
+      "answers": 6,
+      "top1": 83.3,
+      "top3": 83.3
+    },
+    "or": {
+      "answers": 5,
+      "top1": 100,
+      "top3": 100
+    },
+    "ml": {
+      "answers": 6,
+      "top1": 100,
+      "top3": 100
+    },
+    "hinglish": {
+      "answers": 37,
+      "top1": 83.8,
+      "top3": 94.6
+    },
+    "en": {
+      "answers": 13,
+      "top1": 92.3,
+      "top3": 92.3
+    }
+  },
+  "byRound": {
+    "1": {
+      "answers": 86,
+      "top1": 86,
+      "top3": 95.3
+    },
+    "2": {
+      "answers": 34,
+      "top1": 85.3,
+      "top3": 88.2
+    },
+    "3": {
+      "answers": 54,
+      "top1": 94.4,
+      "top3": 98.1
+    }
+  },
+  "withClassOfWorker": {
+    "answersWithClass": 28,
+    "answers": 174,
+    "top1": 90.2,
+    "top3": 94.8
+  },
+  "autoAccept": {
+    "autoScore": 0.2,
+    "autoMargin": 0.06,
+    "share": 73.6,
+    "precision": 95.3
+  },
+  "mistakes": [
+    {
+      "text": "मार्केट यार्डात पोती उचलतो",
+      "language": "mr",
+      "round": "1",
+      "want": "9333",
+      "got": "5211",
+      "gotTitle": "Stall and Market Salespersons",
+      "score": 0.947
+    },
+    {
+      "text": "கட்டிட வேலையில் கல் சுமக்கிறேன்",
+      "language": "ta",
+      "round": "1",
+      "want": "9313",
+      "got": "7114",
+      "gotTitle": "Concrete Placers, Concrete Finishers and Related Workers",
+      "score": 0.871
+    },
+    {
+      "text": "আমি লোকের জমিতে দিনমজুরি করি",
+      "language": "bn",
+      "round": "1",
+      "want": "9211",
+      "got": "6111",
+      "gotTitle": "Field Crop and Vegetable Growers",
+      "score": 0.919
+    },
+    {
+      "text": "દરજી કામ કરું છું",
+      "language": "gu",
+      "round": "1",
+      "want": "7531",
+      "got": "5223",
+      "gotTitle": "Shop Sales Assistants",
+      "score": 0.906
+    },
+    {
+      "text": "રિક્ષા ચલાવું છું",
+      "language": "gu",
+      "round": "1",
+      "want": "8321",
+      "got": "9331",
+      "gotTitle": "Hand and Pedal Vehicle Drivers",
+      "score": 0.991
+    },
+    {
+      "text": "నేను వ్యవసాయ కూలీని",
+      "language": "te",
+      "round": "1",
+      "want": "9211",
+      "got": "6111",
+      "gotTitle": "Field Crop and Vegetable Growers",
+      "score": 1
+    },
+    {
+      "text": "ola chalata hu",
+      "language": "hinglish",
+      "round": "1",
+      "want": "8322",
+      "got": "5141",
+      "gotTitle": "Hairdressers",
+      "score": 0.876
+    },
+    {
+      "text": "school me chote bacho ko padhati hu",
+      "language": "hinglish",
+      "round": "1",
+      "want": "2341",
+      "got": "NW02",
+      "gotTitle": "Not an occupation: student",
+      "score": 1.041
+    },
+    {
+      "text": "kachra gaadi pe kaam karta hu",
+      "language": "hinglish",
+      "round": "1",
+      "want": "9611",
+      "got": "9332",
+      "gotTitle": "Drivers of Animal-Drawn Vehicles and Machinery",
+      "score": 0.882
+    },
+    {
+      "text": "ghar ki putai karta hu",
+      "language": "hinglish",
+      "round": "1",
+      "want": "7131",
+      "got": "NW01",
+      "gotTitle": "Not an occupation: household duties",
+      "score": 0.958
+    },
+    {
+      "text": "college me padhata hu",
+      "language": "hinglish",
+      "round": "1",
+      "want": "2310",
+      "got": "NW02",
+      "gotTitle": "Not an occupation: student",
+      "score": 1.064
+    },
+    {
+      "text": "i work as a watchman in an apartment",
+      "language": "en",
+      "round": "1",
+      "want": "5414",
+      "got": "9111",
+      "gotTitle": "Domestic Cleaners and Helpers",
+      "score": 0.811
+    },
+    {
+      "text": "ಗಾರೆ ಕೆಲಸ ಮಾಡುತ್ತೇನೆ",
+      "language": "kn",
+      "round": "2",
+      "want": "7112",
+      "got": "7231",
+      "gotTitle": "Motor Vehicle Mechanics and Repairers",
+      "score": 0.941
+    },
+    {
+      "text": "ਦਰਜ਼ੀ ਦਾ ਕੰਮ ਕਰਦਾ ਹਾਂ",
+      "language": "pa",
+      "round": "2",
+      "want": "7531",
+      "got": "5223",
+      "gotTitle": "Shop Sales Assistants",
+      "score": 0.89
+    },
+    {
+      "text": "अनाज मंडी में बोरियां ढोता हूँ",
+      "language": "hi",
+      "round": "2",
+      "want": "9333",
+      "got": "5211",
+      "gotTitle": "Stall and Market Salespersons",
+      "score": 0.846
+    },
+    {
+      "text": "வீடு கட்டும் இடத்தில் கொத்தனாராக வேலை செய்கிறேன்",
+      "language": "ta",
+      "round": "2",
+      "want": "7112",
+      "got": "9111",
+      "gotTitle": "Domestic Cleaners and Helpers",
+      "score": 0.986
+    },
+    {
+      "text": "घरांना रंग देण्याचे काम करतो",
+      "language": "mr",
+      "round": "2",
+      "want": "7131",
+      "got": "9111",
+      "gotTitle": "Domestic Cleaners and Helpers",
+      "score": 0.911
+    },
+    {
+      "text": "रोडवेज बस में टिकट काटता हूँ",
+      "language": "hi",
+      "round": "3",
+      "want": "5112",
+      "got": "8331",
+      "gotTitle": "Bus and Tram Drivers",
+      "score": 0.92
+    },
+    {
+      "text": "தோட்ட வேலை செய்கிறேன் செடிகளை பராமரிக்கிறேன்",
+      "language": "ta",
+      "round": "3",
+      "want": "6113",
+      "got": "6111",
+      "gotTitle": "Field Crop and Vegetable Growers",
+      "score": 0.938
+    },
+    {
+      "text": "abhi padhai kar raha hu",
+      "language": "hinglish",
+      "round": "3",
+      "want": "NW02",
+      "got": "7115",
+      "gotTitle": "Carpenters and Joiners",
+      "score": 0.822
+    }
+  ]
+}

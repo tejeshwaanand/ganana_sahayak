@@ -1,0 +1,14 @@
+{
+  "name": "ganana_sahayak",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Multilingual occupation coder for Census 2027, built only on Param 2 Embedding",
+  "scripts": {
+    "setup": "npm install --prefix server && npm install --prefix client",
+    "index": "npm run index --prefix server",
+    "evaluate": "npm run evaluate --prefix server",
+    "server": "npm run start --prefix server",
+    "client": "npm run dev --prefix client",
+    "build": "npm run build --prefix client"
+  }
+}

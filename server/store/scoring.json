@@ -1,0 +1,5 @@
+{
+  "voteWeight": 0.2,
+  "neighbours": 10,
+  "titlePenalty": 0.02
+}
