@@ -132,3 +132,20 @@ footer { margin-top: 20px; color: var(--muted); font-size: 13px; text-align: cen
 .classRow select { font: inherit; padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); }
 .classRow .muted { flex: 1; min-width: 240px; }
 .adjust { font-size: 12px; color: var(--review); background: var(--reviewSoft); padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+
+.reviewCard { border: 1px solid var(--line); border-left: 4px solid var(--review); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+.reviewCard.decided { border-left-color: var(--auto); background: #fafcfb; }
+.reviewHead { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; margin-bottom: 8px; }
+.reviewText { font-size: 19px; font-weight: 600; }
+.options { display: grid; gap: 6px; }
+.option { display: flex; gap: 10px; align-items: baseline; text-align: left; width: 100%; padding: 8px 12px; }
+.option:hover { border-color: var(--accent); background: var(--accentSoft); }
+.option.picked { border-color: var(--auto); background: var(--autoSoft); }
+.optionKey { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
+.optionTitle { flex: 1; }
+.manualRow { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.manualRow input { flex: 0 1 220px; min-width: 160px; font-size: 15px; padding: 7px 10px; }
+.manualRow button { padding: 7px 12px; font-size: 14px; }
+button.link { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 0 4px; }
+.groupHead button { padding: 4px 10px; font-size: 13px; margin-left: auto; }
+.pill.moved { text-decoration: line-through; opacity: 0.6; }

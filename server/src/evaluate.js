@@ -10,17 +10,25 @@ import { loadIndex, searchVector } from './search.js';
 
 const pct = (n, d) => (d ? Math.round((1000 * n) / d) / 10 : 0);
 
+// Test rows with the code REVIEW are answers that must NOT be auto accepted:
+// hobbies, nonsense, and answers too vague to code ("job", "business").
+// Auto accepting one of them counts as an error, so the thresholds learn to hold back.
+const REVIEW = 'REVIEW';
+
 function tuneThresholds(records) {
+  const codable = records.filter((r) => r.want !== REVIEW).length;
   let best = null;
-  for (let m = 0; m <= 0.1001; m += 0.01) {
-    for (let t = 0.2; t <= 0.95; t += 0.01) {
+  for (let m = 0; m <= 0.1501; m += 0.01) {
+    for (let t = 0.2; t <= 1.4; t += 0.01) {
       const accepted = records.filter((r) => r.score >= t && r.margin >= m);
       if (accepted.length < 10) continue;
-      const precision = accepted.filter((r) => r.top1).length / accepted.length;
+      const right = accepted.filter((r) => r.want !== REVIEW && r.top1).length;
+      const precision = right / accepted.length;
       if (precision < 0.95) continue;
-      const coverage = accepted.length / records.length;
+      const coverage = accepted.filter((r) => r.want !== REVIEW).length / codable;
       if (!best || coverage > best.coverage) {
-        best = { autoScore: Math.round(t * 100) / 100, autoMargin: Math.round(m * 100) / 100, coverage, precision };
+        const leaked = accepted.filter((r) => r.want === REVIEW).length;
+        best = { autoScore: Math.round(t * 100) / 100, autoMargin: Math.round(m * 100) / 100, coverage, precision, leaked };
       }
     }
   }
@@ -70,13 +78,15 @@ async function main() {
   }
 
   const vectors = await embedTexts(rows.map((r) => r.text));
-  const records = score(rows, vectors, false);
-  const withClass = score(rows, vectors, true);
+  const all = score(rows, vectors, false);
+  const records = all.filter((r) => r.want !== REVIEW);
+  const outOfScope = all.filter((r) => r.want === REVIEW);
+  const withClass = score(rows, vectors, true).filter((r) => r.want !== REVIEW);
   const classRows = rows.filter((r) => String(r.workerClass || '').trim()).length;
 
   const byLanguage = groupBy(records, 'language');
   const byRound = groupBy(records, 'round');
-  const tuned = tuneThresholds(records);
+  const tuned = tuneThresholds(all);
 
   const report = {
     ranAt: new Date().toISOString(),
@@ -87,6 +97,9 @@ async function main() {
     overall: summarise(records),
     byLanguage,
     byRound,
+    outOfScope: tuned
+      ? { answers: outOfScope.length, heldBack: outOfScope.length - tuned.leaked, wronglyAccepted: outOfScope.filter((r) => r.score >= tuned.autoScore && r.margin >= tuned.autoMargin).map((r) => r.text) }
+      : { answers: outOfScope.length },
     withClassOfWorker: { answersWithClass: classRows, ...summarise(withClass) },
     autoAccept: tuned
       ? { autoScore: tuned.autoScore, autoMargin: tuned.autoMargin, share: pct(tuned.coverage, 1), precision: pct(tuned.precision, 1) }
@@ -114,8 +127,14 @@ async function main() {
     ...table('Language', { All: report.overall, ...byLanguage }),
     '',
     tuned
-      ? `Auto accept: ${report.autoAccept.share}% of answers can be coded without a human at ${report.autoAccept.precision}% precision (score at least ${tuned.autoScore}, margin at least ${tuned.autoMargin}).`
+      ? `Auto accept: ${report.autoAccept.share}% of codable answers are coded without a human at ${report.autoAccept.precision}% precision (score at least ${tuned.autoScore}, margin at least ${tuned.autoMargin}).`
       : 'Auto accept: no threshold reached 95% precision on at least 10 answers.',
+    '',
+    '## Holding back',
+    '',
+    outOfScope.length && tuned
+      ? `${outOfScope.length} test answers should never be auto accepted (hobbies, nonsense, answers too vague to code). ${report.outOfScope.heldBack} of them were correctly sent to a human.${report.outOfScope.wronglyAccepted.length ? ` Wrongly auto accepted: ${report.outOfScope.wronglyAccepted.join(', ')}.` : ''}`
+      : 'No out of scope answers in the test set.',
     '',
     '## By test round',
     '',

@@ -34,7 +34,7 @@ It has three screens:
 | Screen | For whom | What it does |
 | --- | --- | --- |
 | One answer | Enumerator at the door, citizen filling the form online | Codes a single answer. An optional "class of worker" choice settles close calls |
-| Bulk coding | Census coding office | Paste or upload thousands of answers, download a coded CSV, and review answers grouped by code so that the same occupation in different languages is checked once |
+| Bulk coding | Census coding office | Paste or upload thousands of answers. Auto accepted answers are done. The rest go to a review queue where a person picks from the top 3 in one click, or confirms a whole group at once. Export the final coded CSV |
 | About and accuracy | Anyone | Shows the index size and the latest evaluation results |
 
 The tool only finds and shows entries from the official list. It never writes new text.
@@ -47,9 +47,9 @@ Every call goes through one function, `embedTexts` in `server/src/embed.js`, whi
 
 | # | Where | File | When it happens | What is sent | How many |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Index build | `server/src/buildIndex.js` | Once, when `npm run index` is run | Each index entry: an official NCO title or an everyday name | 5,450 texts in batches of 32, about 171 requests. Later builds only send texts that are new |
+| 1 | Index build | `server/src/buildIndex.js` | Once, when `npm run index` is run | Each index entry: an official NCO title or an everyday name | 5,499 texts in batches of 32, about 172 requests. Later builds only send texts that are new |
 | 2 | Coding an answer | `server/src/server.js` | Each time a user codes an answer (one at a time or in bulk) | The answer text | One embedding per answer. Bulk answers go in batches of 32 |
-| 3 | Evaluation | `server/src/evaluate.js` | When `npm run evaluate` is run | Each test answer | 174 texts, 6 requests, sent once and then cached |
+| 3 | Evaluation | `server/src/evaluate.js` | When `npm run evaluate` is run | Each test answer | 178 texts, 6 requests, sent once and then cached |
 
 Everything else is ordinary arithmetic and rules, with no model involved:
 
@@ -68,13 +68,37 @@ All vectors are cached in `server/store/cache.json`, so a text is never sent to 
 
 1. **Build the index (once).** Three kinds of text are embedded and saved:
    * 3,445 official NCO 2015 occupation titles
-   * 141 family titles
-   * 1,864 everyday names in Hindi, Marathi, Tamil, Bengali, Gujarati, Telugu, English and Hinglish, such as "राजमिस्त्री", "கொத்தனார்", "raj mistri" for the bricklayer family
+   * 142 family titles
+   * 1,912 everyday names in Hindi, Marathi, Tamil, Bengali, Gujarati, Telugu, English and Hinglish, such as "राजमिस्त्री", "கொத்தனார்", "raj mistri" for the bricklayer family
 2. **Embed the answer.** One call to Param 2 Embedding.
-3. **Compare.** Cosine similarity against all 5,450 entries.
+3. **Compare.** Cosine similarity against all 5,499 entries.
 4. **Score each family.** A family's score is its best matching entry, plus a vote from the nearest entries. Formal titles count slightly less than everyday names.
 5. **Apply the class of worker rule, if given.** For example, "casual labour" raises labourer families and lowers owner families.
 6. **Decide.** If the top score and its gap to the second choice clear the thresholds, the answer is auto accepted. Otherwise it goes to a human with the top 3 suggestions.
+
+### The two numbers behind every decision
+
+**Score** of a family, between about 0 and 1.2:
+
+```
+score = best cosine similarity between the answer and any index entry of that family
+        (minus 0.02 if that entry is a formal NCO title)
+      + 0.2 x the family's share among the 10 nearest index entries
+      + 0.05 or minus 0.05 if a class of worker is given and the rule applies
+```
+
+A score of 1.2 means the answer matched an everyday name exactly (similarity 1.0) and all 10 nearest entries belong to the same family (vote 0.2).
+
+**Margin** = score of the first family minus score of the second family. A large margin means there is no close rival.
+
+An answer is auto accepted when `score >= autoScore` and `margin >= autoMargin`. `npm run evaluate` chooses these two thresholds: it tries every combination, keeps those where at least 95% of the accepted test answers are right, and picks the one that accepts the most. The values in use are `autoScore 0.2` and `autoMargin 0.06`, saved in `server/store/thresholds.json`. In practice the margin does the work.
+
+| Answer | Score | Margin | Decision |
+| --- | --- | --- | --- |
+| mochi | 1.07 | 0.254 | Auto accept: exact name, no rival |
+| lic agent | 1.029 | 0.193 | Auto accept |
+| chor | 0.875 | 0.052 | Needs review: margin too small |
+| college | 0.997 | 0.049 | Needs review: student and teacher are both close |
 
 Why everyday names matter: official titles read like "Driver, Bus". People say "बस चलाता हूँ". The everyday names bridge that gap, and because Param 2 Embedding matches meaning across languages, a name written in Hindi also helps an answer given in Odia or Malayalam.
 
@@ -147,9 +171,9 @@ ganana_sahayak/
     data/
       ncoFull.csv           all NCO 2015 occupation titles
       ncoFamilyNames.csv    official names of the 437 NCO families
-      ncoFamilies.csv       141 families that have everyday names
+      ncoFamilies.csv       142 families that have everyday names
       aliases.csv           everyday names, one column per language
-      testSet.csv           174 test answers with expected codes
+      testSet.csv           178 test answers with expected codes
     store/
       index.json            the built index
       scoring.json          chosen scoring settings
@@ -166,18 +190,18 @@ To add a language, add a column to `aliases.csv` and run `npm run index`. No cod
 
 ### Test set
 
-174 answers written by hand in 12 languages, each with its expected four digit code. Real census answers are confidential, so none are used. No test answer is copied from the index; this is checked by script.
+178 answers written by hand in 12 languages, each with its expected four digit code. Real census answers are confidential, so none are used. No test answer is copied from the index; this is checked by script.
 
-### Current results
+### Final results
 
-Model `param2-embedding`, index of 5,450 entries across 442 families (all of NCO 2015 plus four "not an occupation" flags).
+Model `param2-embedding`, index of 5,499 entries across 443 families: all of NCO 2015, four "not an occupation" flags and one armed forces flag.
 
 | Language | Answers | Top 1 % | Top 3 % |
 | --- | --- | --- | --- |
-| **All** | **174** | **88.5** | **94.8** |
-| Hindi | 25 | 92 | 96 |
+| **All** | **178** | **89.3** | **94.4** |
+| Hindi | 26 | 92.3 | 96.2 |
 | Marathi | 15 | 86.7 | 93.3 |
-| Tamil | 15 | 80 | 93.3 |
+| Tamil | 16 | 81.3 | 93.8 |
 | Bengali | 16 | 93.8 | 100 |
 | Gujarati | 13 | 84.6 | 92.3 |
 | Telugu | 13 | 92.3 | 100 |
@@ -185,18 +209,39 @@ Model `param2-embedding`, index of 5,450 entries across 442 families (all of NCO
 | Punjabi | 6 | 83.3 | 83.3 |
 | Odia | 5 | 100 | 100 |
 | Malayalam | 6 | 100 | 100 |
-| Hinglish | 37 | 83.8 | 94.6 |
+| Hinglish | 39 | 87.2 | 92.3 |
 | English | 13 | 92.3 | 92.3 |
 
 * **Top 1**: the first suggestion is the right code.
 * **Top 3**: the right code is among the three suggestions.
-* **Auto accept: 73.6% of answers are coded with no human at 95.3% precision.** Human coders handle only the remaining quarter, and they start from three suggestions.
 
 Kannada, Punjabi, Odia and Malayalam have no everyday names in the index at all. Their scores come only from cross language matching by Param 2 Embedding.
 
-### Blind test (round 4)
+### Auto accept
 
-TODO: add the results of the round 4 answers here. These were written by a teammate who had not seen the index, and no names or settings were changed after they were run. This is the cleanest measure of the product.
+**73.6% of answers are coded with no human at 95.4% precision** (score at least 0.2, margin at least 0.06). Human coders handle only the remaining quarter, and they start from three suggestions, with the right code among them for 94% of answers.
+
+We also tried a stricter setting. We added 26 answers that should never be coded (hobbies, nonsense, and vague answers such as "job" or "business") and made the thresholds treat accepting any of them as an error. The result:
+
+| Setting | Thresholds | Auto accepted | Precision | Junk refused |
+| --- | --- | --- | --- | --- |
+| Shipped | score 0.2, margin 0.06 | 73.6% | 95.4% | Not tested by these thresholds |
+| Strict (tried, not shipped) | score 0.95, margin 0.12 | 47.8% | 95.4% | 24 of 26 |
+
+We ship the first setting because it automates far more of the real work, and in a census the answers come from an enumerator asking a specific question, not from free play. The cost is stated under Limits: an answer that is not an occupation at all can be auto accepted. Switching to the strict setting is a two number change in `server/store/thresholds.json`.
+
+### Blind spot check by a team member
+
+A team member who had not seen the index typed 23 answers of their own choosing: trade names in their own spelling (mochi, kumhar, lohar, sonar, badhai, rajmistry, nayi), vague answers (majdoor, college, school), hobbies and jokes (skydiving, chor), and army and navy.
+
+| Kind of answer | Result on first run |
+| --- | --- |
+| 12 clear occupations | All 12 had the right family as the first suggestion |
+| 7 vague or uncodable answers | Correctly sent to review |
+| 4 answers | Wrongly auto accepted: skydiving, majdoori, majdoor, school |
+| army, navy | No right code existed: NCO 2015 has no armed forces family |
+
+This check led to the armed forces flag, to common spellings of trade names being added, and to the strict setting experiment described above. With the shipped thresholds, army, navy and all the trade names are coded correctly, and skydiving and majdoor are still auto accepted; with the strict thresholds they are held for review.
 
 ### How we got here
 
@@ -208,8 +253,18 @@ TODO: add the results of the round 4 answers here. These were written by a teamm
 | 4 | Added 69 more families, "not an occupation" flags, 54 new test answers | 5,357 | 174 | 76.4 | 92.5 | 32.2 |
 | 5 | Neighbour vote scoring | 5,357 | 174 | 81.0 | 94.3 | 62.6 |
 | 6 | Names for the error patterns found in step 5 | 5,450 | 174 | 88.5 | 94.8 | 73.6 |
+| 7 | Armed forces flag and common spellings of trade names | 5,499 | 178 | 89.3 | 94.4 | 73.6 |
 
-Step 3 shows the cost of honesty: going from 72 possible codes to all 442 lowered top 1 by 3 points and left top 3 unchanged. Step 4 shows how hard unseen answers are. Steps 5 and 6 recovered the loss.
+Step 3 shows the cost of covering everything: going from 72 possible codes to all of NCO lowered top 1 by 3 points and left top 3 unchanged. Step 4 shows how hard unseen answers are. Step 7 added coverage without changing accuracy or automation.
+
+### Results by test round
+
+| Round | What it is | Answers | Top 1 % | Top 3 % |
+| --- | --- | --- | --- | --- |
+| 1 | First test set | 86 | 87.2 | 94.2 |
+| 2 | Added in step 2 | 34 | 85.3 | 88.2 |
+| 3 | Added in step 4, new occupations | 54 | 94.4 | 98.1 |
+| 5 | Armed forces | 4 | 100 | 100 |
 
 ### Neighbour vote, measured on held out answers
 
@@ -220,25 +275,25 @@ Scoring settings were chosen on 86 development answers (round 1) and checked on 
 | Best single match | 82.6 | 94.2 | 70.5 | 90.9 |
 | With neighbour vote | 89.5 | 95.3 | 72.7 | 93.2 |
 
-The held out gain of 2.2 points on top 1 and 2.3 points on top 3 is the honest measure of this change. After the index grew in step 6 the settings were chosen again; the settings in use are `voteWeight 0.2, neighbours 10, titlePenalty 0.02`.
+The held out gain of 2.2 points on top 1 and 2.3 points on top 3 is the honest measure of this change. After the index grew in step 6 the settings were chosen again and then frozen; the settings in use are `voteWeight 0.2, neighbours 10, titlePenalty 0.02`.
 
 ### Class of worker tie breaker
 
 | Setting | Top 1 % | Top 3 % |
 | --- | --- | --- |
-| Text only | 88.5 | 94.8 |
-| Text and class of worker | 90.2 | 94.8 |
+| Text only | 89.3 | 94.4 |
+| Text and class of worker | 91.0 | 94.4 |
 
 The census records class of worker (own account, employee, casual labour) as a separate question. When it is known, a fixed rule raises or lowers families by 0.05: casual labour favours labourer families (NCO division 9), own account favours farmer and shopkeeper families.
 
 ### What these numbers do and do not show
 
-* **Answers seen for the first time score lower.** When rounds 2 and 3 were first run, before any names were written in response, they scored 76.5% and 66.7% on top 1, and 88.2% and 92.6% on top 3. The 88.5% above includes names added after seeing those mistakes, so it flatters the system. Expect new answers to land between the two.
+* **Answers seen for the first time score lower.** When rounds 2 and 3 were first run, before any names were written in response, they scored 76.5% and 66.7% on top 1, and 88.2% and 92.6% on top 3. The 89.3% above includes names added after seeing those mistakes, so it flatters the system. Expect new answers to land between the two.
 * **Top 3 is the stable number.** It stayed between 92% and 95% through every step. The tool reliably finds the right code; ranking it first is the harder part.
-* **The auto accept thresholds were tuned on this same test set**, so 73.6% is optimistic.
+* **The auto accept thresholds were tuned on this same test set**, so the auto accept figures are optimistic.
 * **The class of worker in the test set is simulated** from the expected code for 28 answers, because real census records are not available. Read that table as what the rule can do, not as a clean measurement.
 * **Languages with fewer than 10 answers** give only a rough signal.
-* **Test answers and everyday names were written by the same people**, except for round 4.
+* **Test answers and everyday names were written by the same people**, except for the blind spot check.
 
 ### Error analysis
 
@@ -258,9 +313,9 @@ These are the cases a human reviewer fixes in one click from the top 3, and seve
 | File | Contents | Source |
 | --- | --- | --- |
 | `ncoFull.csv`, `ncoFamilyNames.csv` | NCO 2015 titles and family names | National Classification of Occupations 2015, Directorate General of Employment, Ministry of Labour and Employment, Government of India. CSV version from Kaggle: "NATIONAL CLASSIFICATION OF ORGANISATION(nco-2015)" by nemaleshwarh, https://www.kaggle.com/datasets/nemaleshwarh/national-classification-of-organisationnco-2015 |
-| `ncoFamilies.csv` | 137 NCO families that have everyday names, plus 4 "not an occupation" flags | Compiled by the team from NCO 2015. All 137 codes were checked against the official family list |
-| `aliases.csv` | 1,864 everyday names in 7 language columns | Written by the team |
-| `testSet.csv` | 174 test answers with expected codes | Written by the team |
+| `ncoFamilies.csv` | 137 NCO families that have everyday names, plus 4 "not an occupation" flags and 1 armed forces flag | Compiled by the team from NCO 2015. All 137 codes were checked against the official family list |
+| `aliases.csv` | 1,912 everyday names in 7 language columns | Written by the team |
+| `testSet.csv` | 178 test answers with expected codes | Written by the team |
 
 Libraries: Express, dotenv, Papa Parse, React, Vite.
 
@@ -272,8 +327,10 @@ Background on the census questions comes from public notifications of the Office
 * **Occupation only.** Industry, education stream and other open text census questions are not covered.
 * **Everyday names cover 137 of 437 families.** Other families are matched through their formal English titles only, which is weaker for answers in Indian languages.
 * **Seven families have no individual titles** in the NCO file used (5221, 5230, 5321, 7234, 7544, 9212, 9624). They are official families and are matched through their family title and everyday names.
-* **The NW codes are ours, not NCO's.** NW01 to NW04 flag answers that are not an occupation. The census records non workers in a separate question.
+* **The NW and AF codes are ours, not NCO's.** NW01 to NW04 flag answers that are not an occupation; the census records non workers in a separate question. AF01 flags the armed forces, which the NCO 2015 file has no family for.
+* **Family names come from the Kaggle file as they are.** A few carry small glitches, such as "Clerks General Office Clerks".
 * **Everyday names were written quickly** and should be reviewed by native speakers before real use.
+* **Junk can be auto accepted.** With the shipped thresholds, an answer that is not an occupation, such as "skydiving", may be coded automatically to its nearest family, and a vague answer such as "majdoor" is coded as construction labourer. The strict setting in section 8 prevents most of this at the cost of less automation.
 * **A helper, not an authority.** The tool suggests; enumerators and coders decide.
 
 ## 11. What comes next
@@ -282,3 +339,4 @@ Background on the census questions comes from public notifications of the Office
 * The same engine for the industry question, using the National Industrial Classification
 * Use of the "worked last year" answer alongside class of worker
 * A larger blind test set written by people outside the team
+* Better separation of real but vague answers ("majdoor") from clear ones, with a follow up question suggested to the enumerator

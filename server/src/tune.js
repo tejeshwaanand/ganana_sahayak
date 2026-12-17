@@ -25,7 +25,8 @@ function measure(rows, vectors, params) {
 }
 
 async function main() {
-  const rows = readCsv(path.join(CONFIG.dataDir, 'testSet.csv'));
+  // Answers marked REVIEW have no right code, so they take no part in ranking accuracy.
+  const rows = readCsv(path.join(CONFIG.dataDir, 'testSet.csv')).filter((r) => String(r.code).trim() !== 'REVIEW');
   loadIndex();
   const vectors = await embedTexts(rows.map((r) => r.text));
   if (stats.apiCalls) console.log(`Note: ${stats.apiCalls} model calls were needed for answers not yet cached.`);

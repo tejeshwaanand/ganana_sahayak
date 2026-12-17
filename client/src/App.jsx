@@ -142,9 +142,47 @@ function SingleTab() {
   );
 }
 
+function ReviewCard({ row, decision, onPick }) {
+  const [manual, setManual] = useState('');
+  return (
+    <div className={`reviewCard ${decision ? 'decided' : ''}`}>
+      <div className="reviewHead">
+        <span className="reviewText">{row.text}</span>
+        <Badge status={row.status} />
+      </div>
+      <div className="options">
+        {row.matches.map((m, i) => (
+          <button
+            key={m.code}
+            className={`option ${decision?.code === m.code ? 'picked' : ''}`}
+            onClick={() => onPick({ code: m.code, title: m.title })}
+          >
+            <span className="optionKey">{i + 1}</span>
+            <span className="code">{m.code}</span>
+            <span className="optionTitle">{m.title}</span>
+            <span className="score">{m.score.toFixed(2)}</span>
+          </button>
+        ))}
+      </div>
+      <div className="manualRow">
+        <input
+          value={manual}
+          onChange={(e) => setManual(e.target.value)}
+          placeholder="None of these? Type a code"
+          maxLength={9}
+          aria-label="Type another code"
+        />
+        <button disabled={!manual.trim()} onClick={() => { onPick({ code: manual.trim(), title: 'Entered by reviewer' }); setManual(''); }}>Use this code</button>
+        {decision && <span className="muted">Chosen: <b>{decision.code}</b> {decision.title} <button className="link" onClick={() => onPick(null)}>undo</button></span>}
+      </div>
+    </div>
+  );
+}
+
 function BulkTab() {
   const [raw, setRaw] = useState('');
   const [rows, setRows] = useState([]);
+  const [decisions, setDecisions] = useState({});
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
   const [view, setView] = useState('rows');
@@ -171,6 +209,7 @@ function BulkTab() {
     if (!texts.length) return;
     setError('');
     setRows([]);
+    setDecisions({});
     const out = [];
     try {
       for (let i = 0; i < texts.length; i += 100) {
@@ -186,36 +225,72 @@ function BulkTab() {
     }
   }
 
-  const summary = useMemo(() => {
-    const count = (s) => rows.filter((r) => r.status === s).length;
-    return { total: rows.length, auto: count('auto'), review: count('review'), nomatch: count('nomatch') };
-  }, [rows]);
+  function decide(index, choice) {
+    setDecisions((prev) => {
+      const next = { ...prev };
+      if (choice) next[index] = choice;
+      else delete next[index];
+      return next;
+    });
+  }
 
-  // Same meaning in different languages lands in one group, so a human reviews the group once.
+  // The final code of a row: the reviewer's choice if there is one,
+  // otherwise the top match when it was auto accepted, otherwise still pending.
+  function finalOf(row, index) {
+    if (decisions[index]) return { ...decisions[index], by: 'human' };
+    if (row.status === 'auto' && row.matches[0]) return { code: row.matches[0].code, title: row.matches[0].title, by: 'auto' };
+    return { code: '', title: '', by: 'pending' };
+  }
+
+  const queue = useMemo(() => rows.map((row, index) => ({ row, index })).filter((x) => x.row.status !== 'auto'), [rows]);
+  const reviewed = queue.filter((x) => decisions[x.index]).length;
+
+  const summary = useMemo(() => {
+    const auto = rows.filter((r) => r.status === 'auto').length;
+    return { total: rows.length, auto, queue: queue.length, reviewed, pending: queue.length - reviewed };
+  }, [rows, queue, reviewed]);
+
+  // Same meaning in different languages lands in one group, so a human confirms the group once.
   const groups = useMemo(() => {
     const map = new Map();
-    for (const r of rows) {
-      const top = r.matches[0];
-      const key = r.status === 'nomatch' || !top ? 'none' : top.code;
-      if (!map.has(key)) map.set(key, { code: key, title: key === 'none' ? 'No match' : top.title, answers: [] });
-      map.get(key).answers.push(r);
-    }
-    return [...map.values()].sort((a, b) => b.answers.length - a.answers.length);
+    rows.forEach((row, index) => {
+      const top = row.matches[0];
+      const key = row.status === 'nomatch' || !top ? 'none' : top.code;
+      if (!map.has(key)) map.set(key, { code: key, title: key === 'none' ? 'No match' : top.title, items: [] });
+      map.get(key).items.push({ row, index });
+    });
+    return [...map.values()].sort((a, b) => b.items.length - a.items.length);
   }, [rows]);
 
+  function confirmGroup(group) {
+    setDecisions((prev) => {
+      const next = { ...prev };
+      for (const { row, index } of group.items) {
+        if (row.status !== 'auto' && !next[index]) next[index] = { code: group.code, title: group.title };
+      }
+      return next;
+    });
+  }
+
   function download() {
-    const csv = Papa.unparse(rows.map((r) => ({
-      answer: r.text,
-      status: r.status,
-      code: r.matches[0]?.code || '',
-      title: r.matches[0]?.title || '',
-      score: r.matches[0]?.score ?? '',
-      margin: r.margin,
-      secondCode: r.matches[1]?.code || '',
-      secondTitle: r.matches[1]?.title || '',
-      thirdCode: r.matches[2]?.code || '',
-      thirdTitle: r.matches[2]?.title || '',
-    })));
+    const csv = Papa.unparse(rows.map((r, i) => {
+      const final = finalOf(r, i);
+      return {
+        answer: r.text,
+        finalCode: final.code,
+        finalTitle: final.title,
+        decidedBy: final.by,
+        machineStatus: r.status,
+        firstCode: r.matches[0]?.code || '',
+        firstTitle: r.matches[0]?.title || '',
+        firstScore: r.matches[0]?.score ?? '',
+        margin: r.margin,
+        secondCode: r.matches[1]?.code || '',
+        secondTitle: r.matches[1]?.title || '',
+        thirdCode: r.matches[2]?.code || '',
+        thirdTitle: r.matches[2]?.title || '',
+      };
+    }));
     const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
@@ -225,6 +300,8 @@ function BulkTab() {
   }
 
   const share = (n) => (summary.total ? Math.round((100 * n) / summary.total) : 0);
+  const undecided = queue.filter((x) => !decisions[x.index]);
+  const decidedList = queue.filter((x) => decisions[x.index]);
 
   return (
     <section>
@@ -243,50 +320,92 @@ function BulkTab() {
           <div className="stats">
             <div className="stat"><b>{summary.total}</b><span>answers</span></div>
             <div className="stat auto"><b>{share(summary.auto)}%</b><span>auto accepted ({summary.auto})</span></div>
-            <div className="stat review"><b>{share(summary.review)}%</b><span>need review ({summary.review})</span></div>
-            <div className="stat nomatch"><b>{share(summary.nomatch)}%</b><span>no match ({summary.nomatch})</span></div>
+            <div className="stat review"><b>{summary.pending}</b><span>waiting for review</span></div>
+            <div className="stat auto"><b>{share(summary.auto + summary.reviewed)}%</b><span>final codes ready ({summary.auto + summary.reviewed})</span></div>
           </div>
           <div className="toolbar">
             <div className="segmented">
               <button className={view === 'rows' ? 'on' : ''} onClick={() => setView('rows')}>Every answer</button>
+              <button className={view === 'review' ? 'on' : ''} onClick={() => setView('review')}>Review queue ({summary.pending})</button>
               <button className={view === 'groups' ? 'on' : ''} onClick={() => setView('groups')}>Grouped by code ({groups.length})</button>
             </div>
             <button onClick={download}>Download coded CSV</button>
           </div>
 
-          {view === 'rows' ? (
+          {view === 'rows' && (
             <div className="tableWrap">
               <table>
                 <thead>
-                  <tr><th>Answer</th><th>Status</th><th>Code</th><th>Occupation family</th><th className="num">Score</th></tr>
+                  <tr><th>Answer</th><th>Machine</th><th>Final code</th><th>Occupation family</th><th>Decided by</th><th className="num">Score</th></tr>
                 </thead>
                 <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={i}>
-                      <td>{r.text}</td>
-                      <td><Badge status={r.status} /></td>
-                      <td className="code">{r.matches[0]?.code}</td>
-                      <td>{r.matches[0]?.title}</td>
-                      <td className="num">{r.matches[0]?.score.toFixed(3)}</td>
-                    </tr>
-                  ))}
+                  {rows.map((r, i) => {
+                    const final = finalOf(r, i);
+                    return (
+                      <tr key={i}>
+                        <td>{r.text}</td>
+                        <td><Badge status={r.status} /></td>
+                        <td className="code">{final.code || '?'}</td>
+                        <td>{final.code ? final.title : <span className="muted">suggested: {r.matches[0]?.code} {r.matches[0]?.title}</span>}</td>
+                        <td>{final.by}</td>
+                        <td className="num">{r.matches[0]?.score.toFixed(3)}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
-          ) : (
-            <div className="groups">
-              {groups.map((g) => (
-                <div className="group" key={g.code}>
-                  <div className="groupHead">
-                    <span className="code">{g.code === 'none' ? '' : g.code}</span>
-                    <span className="title">{g.title}</span>
-                    <span className="muted">{g.answers.length} answers</span>
-                  </div>
-                  <div className="groupBody">
-                    {g.answers.map((a, i) => <span key={i} className={`pill ${a.status}`}>{a.text}</span>)}
-                  </div>
-                </div>
+          )}
+
+          {view === 'review' && (
+            <div>
+              <p className="muted">
+                {summary.reviewed} of {summary.queue} reviewed. Pick the right family for each answer. Auto accepted answers are not shown here.
+              </p>
+              {queue.length === 0 && <p>Nothing to review. Every answer was auto accepted.</p>}
+              {undecided.slice(0, 40).map(({ row, index }) => (
+                <ReviewCard key={index} row={row} decision={null} onPick={(choice) => decide(index, choice)} />
               ))}
+              {undecided.length > 40 && <p className="muted">Showing the first 40 of {undecided.length}. More appear as you go.</p>}
+              {decidedList.length > 0 && (
+                <>
+                  <h2>Reviewed ({decidedList.length})</h2>
+                  {decidedList.slice(0, 40).map(({ row, index }) => (
+                    <ReviewCard key={index} row={row} decision={decisions[index]} onPick={(choice) => decide(index, choice)} />
+                  ))}
+                </>
+              )}
+            </div>
+          )}
+
+          {view === 'groups' && (
+            <div className="groups">
+              {groups.map((g) => {
+                const open = g.items.filter(({ row, index }) => row.status !== 'auto' && !decisions[index]).length;
+                return (
+                  <div className="group" key={g.code}>
+                    <div className="groupHead">
+                      <span className="code">{g.code === 'none' ? '' : g.code}</span>
+                      <span className="title">{g.title}</span>
+                      <span className="muted">{g.items.length} answers</span>
+                      {g.code !== 'none' && open > 0 && (
+                        <button onClick={() => confirmGroup(g)}>Confirm {open} waiting as {g.code}</button>
+                      )}
+                    </div>
+                    <div className="groupBody">
+                      {g.items.map(({ row, index }) => {
+                        const final = finalOf(row, index);
+                        const moved = final.by === 'human' && final.code !== g.code;
+                        return (
+                          <span key={index} className={`pill ${final.by === 'pending' ? row.status : 'auto'} ${moved ? 'moved' : ''}`} title={moved ? `Reviewer chose ${final.code}` : ''}>
+                            {row.text}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
         </>
