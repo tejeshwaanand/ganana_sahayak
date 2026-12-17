@@ -83,7 +83,7 @@ Why everyday names matter: official titles read like "Driver, Bus". People say "
 Requirements: Node 18 or newer, and a Param 2 Embedding API key.
 
 ```
-git clone TODO_ADD_REPO_URL
+git clone https://github.com/tejeshwaanand/ganana_sahayak.git
 cd ganana_sahayak
 npm run setup
 cp server/.env.example server/.env
