@@ -40,11 +40,26 @@ function Badge({ status }) {
   return <span className={`badge ${status}`}>{STATUS[status]?.label || status}</span>;
 }
 
-function ScoreBar({ score }) {
-  const width = Math.max(0, Math.min(100, Math.round(score * 100)));
+// Shows what a score is made of: the best single match, the neighbour vote,
+// and the class of worker nudge when one was applied. Full width is 1.25.
+function ScoreBar({ match }) {
+  const best = Math.max(0, match.evidence[0]?.score ?? match.score);
+  const base = match.similarity ?? match.score;
+  const vote = Math.max(0, base - best);
+  const nudge = match.adjustment || 0;
+  const pct = (x) => `${Math.max(0, Math.min(100, (x / 1.25) * 100))}%`;
   return (
-    <div className="bar" title={`Similarity ${score}`}>
-      <div className="barFill" style={{ width: `${width}%` }} />
+    <div>
+      <div className="bar" title={`Score ${match.score}`}>
+        <div className="barFill" style={{ width: pct(best) }} />
+        <div className="barVote" style={{ width: pct(vote) }} />
+        {nudge > 0 && <div className="barNudge" style={{ width: pct(nudge) }} />}
+      </div>
+      <div className="barLegend">
+        <span><i className="dot dotMatch" />best match {best.toFixed(2)}</span>
+        <span><i className="dot dotVote" />neighbour vote +{vote.toFixed(2)}</span>
+        {nudge !== 0 && <span><i className="dot dotNudge" />class of worker {nudge > 0 ? '+' : ''}{nudge.toFixed(2)}</span>}
+      </div>
     </div>
   );
 }
@@ -58,7 +73,7 @@ function MatchCard({ match, rank }) {
         {match.adjustment ? <span className="adjust">{match.adjustment > 0 ? 'raised' : 'lowered'} by class of worker</span> : null}
         <span className="score">{match.score.toFixed(3)}</span>
       </div>
-      <ScoreBar score={match.score} />
+      <ScoreBar match={match} />
       <ul className="evidence">
         {match.evidence.map((ev, i) => (
           <li key={i}>
@@ -75,6 +90,7 @@ function MatchCard({ match, rank }) {
 function SingleTab() {
   const [text, setText] = useState('');
   const [workerClass, setWorkerClass] = useState('');
+  const [history, setHistory] = useState([]);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -85,7 +101,9 @@ function SingleTab() {
     setBusy(true);
     setError('');
     try {
-      setResult(await postJson('/api/code', { text: answer, workerClass: cls }));
+      const coded = await postJson('/api/code', { text: answer, workerClass: cls });
+      setResult(coded);
+      setHistory((prev) => [{ text: answer, status: coded.status, code: coded.matches[0]?.code, title: coded.matches[0]?.title }, ...prev.filter((h) => h.text !== answer)].slice(0, 8));
     } catch (err) {
       setError(err.message);
       setResult(null);
@@ -129,6 +147,14 @@ function SingleTab() {
 
       {error && <p className="error">{error}</p>}
 
+      {!result && !busy && (
+        <div className="steps">
+          <div className="step"><span className="stepNo">1</span><b>Type the answer</b><p>Exactly as the person said it. Hindi, Tamil, Bengali, Hinglish, anything.</p></div>
+          <div className="step"><span className="stepNo">2</span><b>Meaning is matched</b><p>Param 2 Embedding compares it with every occupation in NCO 2015.</p></div>
+          <div className="step"><span className="stepNo">3</span><b>Get the code</b><p>Top three families, the evidence, and whether a human should check.</p></div>
+        </div>
+      )}
+
       {result && (
         <div className="result">
           <div className="resultHead">
@@ -136,6 +162,20 @@ function SingleTab() {
             <span className="muted">{STATUS[result.status]?.hint} Gap to second choice: {result.margin.toFixed(3)}</span>
           </div>
           {result.matches.map((m, i) => <MatchCard key={m.code} match={m} rank={i} />)}
+        </div>
+      )}
+
+      {history.length > 1 && (
+        <div className="history">
+          <h2>Coded this session</h2>
+          {history.map((h) => (
+            <button key={h.text} className="historyRow" onClick={() => { setText(h.text); run(h.text); }}>
+              <span className="historyText">{h.text}</span>
+              <span className="code">{h.code}</span>
+              <span className="historyTitle">{h.title}</span>
+              <Badge status={h.status} />
+            </button>
+          ))}
         </div>
       )}
     </section>
@@ -179,13 +219,26 @@ function ReviewCard({ row, decision, onPick }) {
   );
 }
 
-function BulkTab() {
+function BulkTab({ thresholds }) {
   const [raw, setRaw] = useState('');
-  const [rows, setRows] = useState([]);
+  const [codedRows, setRows] = useState([]);
+  const [caution, setCaution] = useState(null);
   const [decisions, setDecisions] = useState({});
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
   const [view, setView] = useState('rows');
+
+  // The caution slider changes the gap an answer needs before it is auto accepted.
+  // It starts at the value the evaluation chose and is applied here in the browser,
+  // so moving it shows at once how automation trades against human review.
+  const defaultGap = thresholds?.autoMargin ?? 0.06;
+  const gap = caution ?? defaultGap;
+  const minScore = thresholds?.autoScore ?? 0.2;
+  const rows = useMemo(() => codedRows.map((r) => {
+    if (r.status === 'nomatch' || !r.matches[0]) return r;
+    const auto = r.matches[0].score >= minScore && r.margin >= gap;
+    return { ...r, status: auto ? 'auto' : 'review' };
+  }), [codedRows, gap, minScore]);
 
   function onFile(e) {
     const file = e.target.files?.[0];
@@ -301,6 +354,21 @@ function BulkTab() {
 
   const share = (n) => (summary.total ? Math.round((100 * n) / summary.total) : 0);
   const undecided = queue.filter((x) => !decisions[x.index]);
+
+  // Keyboard shortcuts in the review queue: 1, 2 or 3 picks for the first waiting answer.
+  useEffect(() => {
+    if (view !== 'review') return undefined;
+    function onKey(e) {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      const n = Number(e.key);
+      const first = undecided[0];
+      if (!first || ![1, 2, 3].includes(n)) return;
+      const m = first.row.matches[n - 1];
+      if (m) decide(first.index, { code: m.code, title: m.title });
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   const decidedList = queue.filter((x) => decisions[x.index]);
 
   return (
@@ -317,6 +385,15 @@ function BulkTab() {
 
       {rows.length > 0 && (
         <>
+          <div className="caution">
+            <label htmlFor="caution"><b>Caution</b>: auto accept only when the first choice leads by at least <b>{gap.toFixed(2)}</b></label>
+            <div className="cautionRow">
+              <span className="muted">Bolder</span>
+              <input id="caution" type="range" min="0.02" max="0.3" step="0.01" value={gap} onChange={(e) => setCaution(Number(e.target.value))} />
+              <span className="muted">More careful</span>
+              <button className="link" onClick={() => setCaution(null)}>reset to {defaultGap.toFixed(2)}</button>
+            </div>
+          </div>
           <div className="stats">
             <div className="stat"><b>{summary.total}</b><span>answers</span></div>
             <div className="stat auto"><b>{share(summary.auto)}%</b><span>auto accepted ({summary.auto})</span></div>
@@ -360,7 +437,7 @@ function BulkTab() {
           {view === 'review' && (
             <div>
               <p className="muted">
-                {summary.reviewed} of {summary.queue} reviewed. Pick the right family for each answer. Auto accepted answers are not shown here.
+                {summary.reviewed} of {summary.queue} reviewed. Pick the right family for each answer, or press 1, 2 or 3 on the keyboard to choose for the first one. Auto accepted answers are not shown here.
               </p>
               {queue.length === 0 && <p>Nothing to review. Every answer was auto accepted.</p>}
               {undecided.slice(0, 40).map(({ row, index }) => (
@@ -485,13 +562,25 @@ export default function App() {
 
   return (
     <div className="page">
-      <header>
-        <div>
-          <h1>Ganana Sahayak <span className="hindi">गणना सहायक</span></h1>
-          <p className="tagline">Occupation coding for Census 2027, in 22 Indian languages and English</p>
+      <div className="hero">
+        <div className="glyphs" aria-hidden="true">
+          {['अ', 'த', 'ক', 'ક', 'తె', 'ಕ', 'ਪ', 'ଓ', 'മ', 'A', 'म', 'ழ'].map((g, i) => <span key={i} className={`glyph g${i}`}>{g}</span>)}
         </div>
-        {health?.ok && health.mode !== 'api' && <span className="badge review">Mock mode: plumbing test only</span>}
-      </header>
+        <header>
+          <div>
+            <p className="eyebrow">Census 2027 · BharatGen Embeddathon</p>
+            <h1>Ganana Sahayak <span className="hindi">गणना सहायक</span></h1>
+            <p className="tagline">Type what a person says about their work, in any Indian language. Get the official occupation code.</p>
+          </div>
+          {health?.ok && health.mode !== 'api' && <span className="badge review">Mock mode: plumbing test only</span>}
+        </header>
+        <div className="heroStats">
+          <div className="heroStat"><b>{health?.ok ? health.families : '443'}</b><span>occupation families</span></div>
+          <div className="heroStat"><b>{health?.ok ? health.entries.toLocaleString('en-IN') : '5,499'}</b><span>index entries</span></div>
+          <div className="heroStat"><b>22</b><span>Indian languages</span></div>
+          <div className="heroStat"><b>1</b><span>AI model: Param 2 Embedding</span></div>
+        </div>
+      </div>
 
       {health && !health.ok && <p className="error">{health.error}</p>}
 
@@ -503,7 +592,7 @@ export default function App() {
 
       <main>
         {tab === 'single' && <SingleTab />}
-        {tab === 'bulk' && <BulkTab />}
+        {tab === 'bulk' && <BulkTab thresholds={health?.thresholds} />}
         {tab === 'about' && <AboutTab health={health} />}
       </main>
 
