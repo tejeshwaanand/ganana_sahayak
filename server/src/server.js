@@ -9,6 +9,15 @@ import { embedTexts, stats } from './embed.js';
 import { loadIndex, loadThresholds, searchVector, decide, WORKER_CLASSES } from './search.js';
 
 const app = express();
+// Lets a separately hosted client call this server from the browser.
+// Set CLIENT_ORIGIN to the client's address to restrict it; by default any site may call.
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', process.env.CLIENT_ORIGIN || '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  return next();
+});
 app.use(express.json({ limit: '4mb' }));
 
 // classes is optional: one class of worker per answer ('own', 'employee', 'casual' or '').
@@ -18,7 +27,7 @@ async function codeAnswers(texts, classes = []) {
   return texts.map((text, i) => {
     if (!vectors[i]) return { text, status: 'nomatch', margin: 0, matches: [] };
     const workerClass = WORKER_CLASSES.includes(classes[i]) ? classes[i] : '';
-    const matches = searchVector(vectors[i], 3, workerClass);
+    const matches = searchVector(vectors[i], 3, workerClass, undefined, text);
     return { text, workerClass, ...decide(matches, thresholds), matches };
   });
 }
@@ -76,12 +85,17 @@ if (fs.existsSync(CONFIG.clientDist)) {
   app.get('*', (req, res) => res.sendFile(path.join(CONFIG.clientDist, 'index.html')));
 }
 
-app.listen(CONFIG.port, () => {
-  console.log(`Ganana Sahayak server on http://localhost:${CONFIG.port} (${CONFIG.mode} mode)`);
-  try {
-    const idx = loadIndex();
-    console.log(`Index loaded: ${idx.entries.length} entries across ${Object.keys(idx.families).length} occupation families`);
-  } catch (err) {
-    console.warn(err.message);
-  }
-});
+// On Vercel the app is exported and run as a function; elsewhere it listens on a port.
+export default app;
+
+if (!process.env.VERCEL) {
+  app.listen(CONFIG.port, () => {
+    console.log(`Ganana Sahayak server on http://localhost:${CONFIG.port} (${CONFIG.mode} mode)`);
+    try {
+      const idx = loadIndex();
+      console.log(`Index loaded: ${idx.entries.length} entries across ${Object.keys(idx.families).length} occupation families`);
+    } catch (err) {
+      console.warn(err.message);
+    }
+  });
+}

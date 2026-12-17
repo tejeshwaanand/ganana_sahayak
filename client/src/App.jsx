@@ -25,8 +25,12 @@ const STATUS = {
   nomatch: { label: 'No match', hint: 'Nothing in the index is close enough.' },
 };
 
+// When the client and the server are hosted separately, VITE_API_URL holds the server address.
+// Left empty, requests go to the same site, as in local use.
+const API = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
 async function postJson(url, body) {
-  const res = await fetch(url, {
+  const res = await fetch(API + url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -494,7 +498,7 @@ function BulkTab({ thresholds }) {
 function AboutTab({ health }) {
   const [report, setReport] = useState(null);
   useEffect(() => {
-    fetch('/api/report').then((r) => (r.ok ? r.json() : null)).then(setReport).catch(() => {});
+    fetch(`${API}/api/report`).then((r) => (r.ok ? r.json() : null)).then(setReport).catch(() => {});
   }, []);
 
   return (
@@ -557,7 +561,7 @@ export default function App() {
   const [health, setHealth] = useState(null);
 
   useEffect(() => {
-    fetch('/api/health').then((r) => r.json()).then(setHealth).catch(() => setHealth({ ok: false, error: 'The server is not reachable.' }));
+    fetch(`${API}/api/health`).then((r) => r.json()).then(setHealth).catch(() => setHealth({ ok: false, error: 'The server is not reachable.' }));
   }, []);
 
   return (

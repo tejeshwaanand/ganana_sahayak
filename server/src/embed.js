@@ -48,8 +48,13 @@ function loadCache() {
 
 export function saveCache() {
   if (!dirty || !cache) return;
-  fs.mkdirSync(CONFIG.storeDir, { recursive: true });
-  fs.writeFileSync(CONFIG.cacheFile, JSON.stringify(Object.fromEntries(cache)));
+  // On hosts with a read only file system (serverless), the cache simply stays in memory.
+  try {
+    fs.mkdirSync(CONFIG.storeDir, { recursive: true });
+    fs.writeFileSync(CONFIG.cacheFile, JSON.stringify(Object.fromEntries(cache)));
+  } catch (err) {
+    if (!['EROFS', 'EACCES', 'EPERM'].includes(err.code)) throw err;
+  }
   dirty = false;
 }
 
