@@ -34,10 +34,20 @@ It has three screens:
 | Screen | For whom | What it does |
 | --- | --- | --- |
 | One answer | Enumerator at the door, citizen filling the form online | Codes a single answer. An optional "class of worker" choice settles close calls |
-| Bulk coding | Census coding office | Paste or upload thousands of answers. Auto accepted answers are done. The rest go to a review queue where a person picks from the top 3 in one click, or confirms a whole group at once. Export the final coded CSV |
+| Bulk coding | Census coding office | Paste or upload thousands of answers. Auto accepted answers are done. The rest go to a review queue where a person picks from the top 3 in one click, or confirms a whole group at once. A caution slider shows live how automation trades against human review. Export the final coded CSV |
 | About and accuracy | Anyone | Shows the index size and the latest evaluation results |
 
 The tool only finds and shows entries from the official list. It never writes new text.
+
+### Who it is for
+
+1. **Census enumerators and citizens** using the self enumeration portal, who get a code suggestion while entering the answer.
+2. **Census coding offices** under the Registrar General of India, who can code answers in bulk and send only the doubtful ones to human coders.
+3. **Other national surveys and databases** that record occupation as free text, such as the Periodic Labour Force Survey, the e Shram portal for unorganised workers, and skilling and employment exchanges.
+
+### Languages tested on
+
+Hindi, Marathi, Tamil, Bengali, Gujarati, Telugu, Kannada, Punjabi, Odia, Malayalam, English, and Hinglish (Hindi in Roman script). Kannada, Punjabi, Odia and Malayalam have no names in the index, so their results come from cross language matching alone.
 
 ## 3. The only AI model, and every call made to it
 
@@ -60,6 +70,8 @@ Everything else is ordinary arithmetic and rules, with no model involved:
 | Class of worker tie breaker | `server/src/search.js` | A fixed rule that nudges scores when the class of worker is known |
 | Auto accept decision | `server/src/search.js` | Two thresholds on the score and on the gap to the second choice |
 | Settings search | `server/src/tune.js` | Tries scoring settings using cached vectors only |
+| Keyword baseline | `server/src/keywordBaseline.js` | Plain word matching on the same index, for comparison with the embedding |
+| Demo cache | `server/src/makeDemoCache.js` | Copies already cached vectors of the example and test answers into a small file |
 | Offline test mode | `server/src/mockEmbed.js` | Character trigram hashing, used only to test the plumbing without a key (`EMBED_MODE=mock`). Not a model, and never used in the product or the evaluation |
 
 All vectors are cached in `server/store/cache.json`, so a text is never sent to the model twice.
@@ -99,6 +111,33 @@ An answer is auto accepted when `score >= autoScore` and `margin >= autoMargin`.
 | lic agent | 1.029 | 0.193 | Auto accept |
 | chor | 0.875 | 0.052 | Needs review: margin too small |
 | college | 0.997 | 0.049 | Needs review: student and teacher are both close |
+
+### Grouping: from 5,499 entries to one family
+
+NCO 2015 codes are built in levels, and the tool works at the fourth:
+
+| Level | Digits | Example |
+| --- | --- | --- |
+| Division | 1 | 7 Craft and Related Trades Workers |
+| Sub division | 2 | 75 |
+| Group | 3 | 753 |
+| **Family** | **4** | **7531 Tailors, Dress Makers, Furriers and Hatters** |
+| Occupation | 8 | 7531.0100, one specific tailoring occupation |
+
+Every index entry carries the four digit family it belongs to. The family 7531, for example, owns its family title, each of its formal occupation titles from NCO, and everyday names such as "दर्ज़ी", "தையல்காரர்", "tailor" and "silai ka kaam". When an answer comes in, all 5,499 entries are compared with it, and then the entries are grouped by family so that each of the 443 families gets one score. This is why a Tamil answer can win through a Hindi name: both names sit in the same group.
+
+Grouping is used a second time on the Bulk coding screen. Answers are grouped by the family the tool chose, so "दर्ज़ी", "தையல் வேலை" and "I stitch clothes" appear together and a reviewer confirms the whole group with one click.
+
+### The neighbour vote in detail
+
+Take the 10 index entries nearest to the answer, across the whole index. Each family gets a share:
+
+```
+share = sum of similarities of this family's entries among the 10 nearest
+        divided by the sum of similarities of all 10 nearest
+```
+
+The family's score gains `0.2 x share`. A family that owns all 10 nearest entries gains the full 0.2; a family that owns one stray close entry gains about 0.02. This protects against a single odd match beating a family with broad support. For example, "student" scores 1.20: an exact everyday name (1.0) plus all 10 neighbours in the student family (0.2). "mochi" scores 1.07: an exact name (1.0) plus about a third of the neighbour weight (0.07).
 
 Why everyday names matter: official titles read like "Driver, Bus". People say "बस चलाता हूँ". The everyday names bridge that gap, and because Param 2 Embedding matches meaning across languages, a name written in Hindi also helps an answer given in Odia or Malayalam.
 
@@ -149,7 +188,7 @@ Then open http://localhost:3001. If the port is busy, set another one in `server
 
 For development with live reload, run `npm run server` and `npm run client` in two terminals and open http://localhost:5173.
 
-**Without an API key:** this repository includes the built index, so the server starts and the About screen shows the results. Coding a new answer needs the key, because the answer has to be embedded.
+**Without an API key:** this repository includes the built index and the saved vectors of the example answers, the spot check answers and all test answers (`server/store/demoCache.json`). The server starts, the About screen shows the results, and those saved answers can be coded. Any other answer needs a working key, because it has to be embedded first.
 
 ## 7. Project layout
 
@@ -165,6 +204,8 @@ ganana_sahayak/
       evaluate.js           model call 3: measures accuracy
       search.js             similarity, neighbour vote, class rule, decision
       tune.js               scoring settings search, cached vectors only
+      keywordBaseline.js    keyword search comparison, no model
+      makeDemoCache.js      saves vectors of example answers for use without a key
       csv.js                CSV reading
       mockEmbed.js          offline plumbing test, not a model
       config.js             paths and settings
@@ -179,6 +220,8 @@ ganana_sahayak/
       scoring.json          chosen scoring settings
       thresholds.json       chosen auto accept thresholds
       evalReport.md         latest evaluation report
+      keywordBaseline.md    keyword search results on the same test set
+      demoCache.json        saved vectors of the example and test answers
   client/
     src/App.jsx             the React app
     src/styles.css
@@ -191,6 +234,24 @@ To add a language, add a column to `aliases.csv` and run `npm run index`. No cod
 ### Test set
 
 178 answers written by hand in 12 languages, each with its expected four digit code. Real census answers are confidential, so none are used. No test answer is copied from the index; this is checked by script.
+
+### How the evaluation works
+
+`npm run evaluate` does the following, with no human in the loop:
+
+1. Reads `server/data/testSet.csv`. Each row has the answer text, its language, the expected family code, and the round it was written in.
+2. Embeds each answer with Param 2 Embedding (cached after the first run).
+3. Runs each answer through exactly the same search and scoring the app uses.
+4. Compares the suggestions with the expected code and counts:
+   * **Top 1**: the first suggestion is the expected code
+   * **Top 3**: the expected code is among the three suggestions
+   * **Auto accept share**: the part of answers that clear both thresholds
+   * **Precision**: of the auto accepted answers, the part that is right
+5. Chooses the auto accept thresholds as described in section 4.
+6. Runs everything a second time with the class of worker rule switched on.
+7. Writes `server/store/evalReport.md` (tables and every mistake), `evalReport.json` and `thresholds.json`.
+
+Test answers were written in **rounds**. Each round was added to the file before it was run, so its first score is a fair first sight score. Names in the index were then improved using the mistakes, which is why later scores of the same round are higher and less trustworthy.
 
 ### Final results
 
@@ -242,6 +303,59 @@ A team member who had not seen the index typed 23 answers of their own choosing:
 | army, navy | No right code existed: NCO 2015 has no armed forces family |
 
 This check led to the armed forces flag, to common spellings of trade names being added, and to the strict setting experiment described above. With the shipped thresholds, army, navy and all the trade names are coded correctly, and skydiving and majdoor are still auto accepted; with the strict thresholds they are held for review.
+
+### The 25 spot check answers in detail
+
+The list grew to 25 with "fauji" and "फौज से रिटायर हूँ". This is what the shipped version returns for each.
+
+| # | Answer | First suggestion | Score | Margin | Decision | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | majdoori | 9313 Building Construction Labourers | 0.877 | 0.087 | Auto | Debatable: too vague to code |
+| 2 | student | NW02 Not an occupation: student | 1.2 | 0.37 | Auto | Correct |
+| 3 | college | NW02 Not an occupation: student | 0.997 | 0.049 | Review | Held back, rightly: student or teacher |
+| 4 | school | NW02 Not an occupation: student | 1.056 | 0.171 | Auto | Debatable: could be a teacher |
+| 5 | skydiving | 7541 Underwater Divers | 0.773 | 0.08 | Auto | **Wrong**: a hobby, coded automatically |
+| 6 | army | AF01 Armed forces | 1.2 | 0.462 | Auto | Correct |
+| 7 | navy | AF01 Armed forces | 1.107 | 0.27 | Auto | Correct |
+| 8 | police | 5412 Police Officers | 1.116 | 0.281 | Auto | Correct |
+| 9 | chor | 5414 Security Guards | 0.875 | 0.052 | Review | Held back, rightly: not an occupation |
+| 10 | kabadi | 9611 Garbage and Recycling Collectors | 1.045 | 0.149 | Auto | Correct |
+| 11 | nayi | 5141 Hairdressers | 1.088 | 0.243 | Auto | Correct |
+| 12 | scubadiving | 7541 Underwater Divers | 0.774 | 0.041 | Review | Held back, rightly |
+| 13 | bussiness women | 2635 Social Work and Counselling Professionals | 0.797 | 0.049 | Review | Held back, rightly: too vague |
+| 14 | mochi | 7536 Shoemakers and Related Workers | 1.07 | 0.268 | Auto | Correct |
+| 15 | kumhar | 7314 Potters and Related Workers | 1.106 | 0.236 | Auto | Correct |
+| 16 | banya | 4110 General Office Clerks | 0.859 | 0.028 | Review | Held back, rightly: a community name, not a job |
+| 17 | sonar | 7313 Jewellery and Precision Metal Workers | 1.108 | 0.371 | Auto | Correct |
+| 18 | lohar | 7221 Blacksmiths, Hammersmiths and Forging Press Workers | 1.126 | 0.322 | Auto | Correct |
+| 19 | badhai | 7115 Carpenters and Joiners | 1.045 | 0.207 | Auto | Correct |
+| 20 | rajmistry | 7112 Bricklayers and Related Workers | 1.127 | 0.362 | Auto | Correct |
+| 21 | majdoor | 9313 Building Construction Labourers | 0.951 | 0.077 | Auto | Debatable: too vague to code |
+| 22 | painter | 7131 Painters and Related Workers | 1.102 | 0.124 | Auto | Correct |
+| 23 | lic agent | 3321 Insurance Representatives | 1.029 | 0.193 | Auto | Correct |
+| 24 | fauji | AF01 Armed forces | 1.05 | 0.256 | Auto | Correct |
+| 25 | फौज से रिटायर हूँ | AF01 Armed forces (second: NW03 retired) | 0.912 | 0.054 | Review | Held back, rightly: both readings shown |
+
+| Outcome | Count | Answers |
+| --- | --- | --- |
+| Auto accepted and correct | 15 | student, army, navy, police, kabadi, nayi, mochi, kumhar, sonar, lohar, badhai, rajmistry, painter, lic agent, fauji |
+| Auto accepted but debatable | 3 | majdoori, majdoor, school |
+| Auto accepted and wrong | 1 | skydiving |
+| Held for review, rightly | 6 | college, chor, scubadiving, bussiness women, banya, फौज से रिटायर हूँ |
+
+Several of the trade names are also community names; the tool treats them only as descriptions of work.
+
+### Comparison with simple keyword search
+
+To see what Param 2 Embedding adds, the same test answers were run against the same index with plain keyword search and no model: an answer is matched to index entries by the words they share, with rare words counting more.
+
+```
+node server/src/keywordBaseline.js
+```
+
+The full table, by language, is in [`server/store/keywordBaseline.md`](server/store/keywordBaseline.md). Compare its "All" row with the embedding results above (89.3% top 1, 94.4% top 3).
+
+Keyword search can only work when the answer and an index entry are written in the same script and share a word. It has no way to connect "ਮੈਂ ਟਰੱਕ ਚਲਾਉਂਦਾ ਹਾਂ" with "truck driver", or "दूसरों के खेत में दिहाड़ी" with "farm labourer". The last column of that table shows how many answers share no word at all with the index; for those, keyword search returns nothing, while the embedding still finds the meaning.
 
 ### How we got here
 
@@ -331,6 +445,7 @@ Background on the census questions comes from public notifications of the Office
 * **Family names come from the Kaggle file as they are.** A few carry small glitches, such as "Clerks General Office Clerks".
 * **Everyday names were written quickly** and should be reviewed by native speakers before real use.
 * **Junk can be auto accepted.** With the shipped thresholds, an answer that is not an occupation, such as "skydiving", may be coded automatically to its nearest family, and a vague answer such as "majdoor" is coded as construction labourer. The strict setting in section 8 prevents most of this at the cost of less automation.
+* **Without a working key, only saved answers can be coded.** The example answers, the spot check answers and the test answers are stored with their vectors; new answers need the API.
 * **A helper, not an authority.** The tool suggests; enumerators and coders decide.
 
 ## 11. What comes next
@@ -340,3 +455,4 @@ Background on the census questions comes from public notifications of the Office
 * Use of the "worked last year" answer alongside class of worker
 * A larger blind test set written by people outside the team
 * Better separation of real but vague answers ("majdoor") from clear ones, with a follow up question suggested to the enumerator
+* A pilot with a state census directorate, and reuse for other surveys that code occupation by hand
