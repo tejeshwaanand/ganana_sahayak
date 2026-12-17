@@ -5,6 +5,7 @@
 
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import path from 'node:path';
 import { CONFIG } from './config.js';
 import { mockEmbed } from './mockEmbed.js';
 
@@ -27,15 +28,19 @@ export function fromB64(str) {
   return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
 }
 
-function keyOf(text) {
+export function keyOf(text) {
   return crypto.createHash('sha1').update(`${CONFIG.mode}|${CONFIG.model}|${text}`).digest('hex');
 }
 
 function loadCache() {
   if (cache) return cache;
   cache = new Map();
-  if (fs.existsSync(CONFIG.cacheFile)) {
-    const raw = JSON.parse(fs.readFileSync(CONFIG.cacheFile, 'utf8'));
+  // demoCache.json is a small saved set of vectors for the example and test answers.
+  // It is committed to the repository so a hosted demo keeps working for those
+  // answers after the API key has expired. cache.json is the full local cache.
+  for (const file of [path.join(CONFIG.storeDir, 'demoCache.json'), CONFIG.cacheFile]) {
+    if (!fs.existsSync(file)) continue;
+    const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     for (const [k, v] of Object.entries(raw)) cache.set(k, v);
   }
   return cache;
@@ -71,7 +76,10 @@ async function post(input) {
   stats.apiCalls += 1;
   if (!res.ok) {
     const body = await res.text();
-    const err = new Error(`Embedding API answered ${res.status}: ${body.slice(0, 200)}`);
+    const expired = res.status === 401 || res.status === 403;
+    const err = new Error(expired
+      ? 'The Param API key is no longer active, so new answers cannot be embedded. The example answers on this page are saved and still work.'
+      : `Embedding API answered ${res.status}: ${body.slice(0, 200)}`);
     err.status = res.status;
     throw err;
   }
@@ -98,7 +106,7 @@ async function postWithRetry(input) {
 async function callModel(batch) {
   if (CONFIG.mode === 'mock') return batch.map(mockEmbed);
   if (!CONFIG.apiKey) {
-    throw new Error('PARAM_API_KEY is missing. Only answers already in the cache can be coded.');
+    throw new Error('No Param API key is set, so new answers cannot be embedded. The example answers on this page are saved and still work.');
   }
   stats.textsSent += batch.length;
   if (batchSupported && batch.length > 1) {
