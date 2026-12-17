@@ -3,7 +3,7 @@
 **Occupation coding for Census 2027, in 22 Indian languages and English.**
 Built for the BharatGen Embeddathon 2026 using Param 2 Embedding as the only AI model.
 
-Team: TODO add team name and members
+Team: Tejeshwa Anand
 
 ---
 
@@ -257,7 +257,7 @@ These are the cases a human reviewer fixes in one click from the top 3, and seve
 
 | File | Contents | Source |
 | --- | --- | --- |
-| `ncoFull.csv`, `ncoFamilyNames.csv` | NCO 2015 titles and family names | National Classification of Occupations 2015, Directorate General of Employment, Ministry of Labour and Employment, Government of India. CSV version from Kaggle: TODO add dataset name, author and link |
+| `ncoFull.csv`, `ncoFamilyNames.csv` | NCO 2015 titles and family names | National Classification of Occupations 2015, Directorate General of Employment, Ministry of Labour and Employment, Government of India. CSV version from Kaggle: "NATIONAL CLASSIFICATION OF ORGANISATION(nco-2015)" by nemaleshwarh, https://www.kaggle.com/datasets/nemaleshwarh/national-classification-of-organisationnco-2015 |
 | `ncoFamilies.csv` | 137 NCO families that have everyday names, plus 4 "not an occupation" flags | Compiled by the team from NCO 2015. All 137 codes were checked against the official family list |
 | `aliases.csv` | 1,864 everyday names in 7 language columns | Written by the team |
 | `testSet.csv` | 174 test answers with expected codes | Written by the team |
