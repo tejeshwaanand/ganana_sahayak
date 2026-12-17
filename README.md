@@ -5,6 +5,11 @@ Built for the BharatGen Embeddathon 2026 using Param 2 Embedding as the only AI 
 
 Team: Tejeshwa Anand
 
+**Live demo:** [LIVE_DEMO_URL](https://ganana-sahayak-nmn6.vercel.app/)
+The example answers, the spot check answers and the test answers work without a key. New answers need a working Param API key.
+
+**Presentation:** [Ganana_Sahayak.pptx](Ganana_Sahayak.pptx)
+
 ---
 
 ## 1. The problem
@@ -188,6 +193,17 @@ Then open http://localhost:3001. If the port is busy, set another one in `server
 
 For development with live reload, run `npm run server` and `npm run client` in two terminals and open http://localhost:5173.
 
+### Hosting
+
+The live demo runs as two Vercel projects built from this one repository:
+
+| Project | Root Directory | Framework | Environment variables |
+| --- | --- | --- | --- |
+| Server | `server` | Other | `PARAM_API_KEY`, `PARAM_API_URL`, `PARAM_MODEL`, `EMBED_MODE` |
+| Client | `client` | Vite | `VITE_API_URL`, set to the server's address |
+
+`server/vercel.json` bundles the index with the server and sends every request to the Express app through `server/api/index.js`. Locally none of this is used: `VITE_API_URL` is empty and the page calls the server it was loaded from.
+
 **Without an API key:** this repository includes the built index and the saved vectors of the example answers, the spot check answers and all test answers (`server/store/demoCache.json`). The server starts, the About screen shows the results, and those saved answers can be coded. Any other answer needs a working key, because it has to be embedded first.
 
 ## 7. Project layout
@@ -209,6 +225,8 @@ ganana_sahayak/
       csv.js                CSV reading
       mockEmbed.js          offline plumbing test, not a model
       config.js             paths and settings
+    api/index.js            entry point used only when hosted on Vercel
+    vercel.json             hosting settings for the server
     data/
       ncoFull.csv           all NCO 2015 occupation titles
       ncoFamilyNames.csv    official names of the 437 NCO families
@@ -225,6 +243,7 @@ ganana_sahayak/
   client/
     src/App.jsx             the React app
     src/styles.css
+  Ganana_Sahayak.pptx       presentation
 ```
 
 To add a language, add a column to `aliases.csv` and run `npm run index`. No code change is needed.
